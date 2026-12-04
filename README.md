@@ -26,4 +26,3 @@ WinForms Comfort Tool aims to make everyday WinForms development a little more p
 Contributing
 Issues, suggestions, and pull requests are welcome.
 
-License
