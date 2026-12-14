@@ -8,6 +8,7 @@ using System.Linq;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using WinForms_Comfort_Tool_Project.Models;
 
@@ -16,7 +17,7 @@ public sealed class ConfigurationService
     public static ConfigurationService Instance { get; } = new();
     public DefaultConfig? DefaultConfig;
     public string ConfigFolderName => "WinFormsComfortTool";
-    public string? ConfigFilePath;
+    public string? ConfigFilepath;
     private string? _configDirectory;
     private string? _defaultConfigPath;
     private readonly string _defaultConfigFileName = "default.config.Json";
@@ -26,9 +27,9 @@ public sealed class ConfigurationService
     {
         await RefreshConfigPathAsync();
 
-        if (ConfigFilePath != null && File.Exists(ConfigFilePath))
+        if (ConfigFilepath != null && File.Exists(ConfigFilepath))
         {
-            var json = await ReadAllTextAsync(ConfigFilePath);
+            var json = await ReadAllTextAsync(ConfigFilepath);
             _configs = JsonSerializer.Deserialize<Dictionary<string, PropertyCache>>(json, _jsonOptions) ?? new Dictionary<string, PropertyCache>();
         }
 
@@ -38,7 +39,7 @@ public sealed class ConfigurationService
             Instance.DefaultConfig = JsonSerializer.Deserialize<DefaultConfig>(json, _jsonOptions);
         }
 
-        if (!File.Exists(ConfigFilePath))
+        if (!File.Exists(ConfigFilepath))
         {
             _configs = new Dictionary<string, PropertyCache>();
         }
@@ -51,7 +52,7 @@ public sealed class ConfigurationService
 
     public async Task SaveToDiskAsync()
     {
-        if (_configDirectory is null || ConfigFilePath is null || _defaultConfigPath is null)
+        if (_configDirectory is null || ConfigFilepath is null || _defaultConfigPath is null)
         {
             return;
         }
@@ -59,14 +60,14 @@ public sealed class ConfigurationService
         await RefreshConfigPathAsync();
         Directory.CreateDirectory(_configDirectory!);
         var jsonFilesConfig = JsonSerializer.Serialize(_configs, _jsonOptions);
-        await WriteAllTextAsync(ConfigFilePath!, jsonFilesConfig);
+        await WriteAllTextAsync(ConfigFilepath!, jsonFilesConfig);
         var jsonDefaultConfig = JsonSerializer.Serialize(Instance.DefaultConfig, _jsonOptions);
         await WriteAllTextAsync(_defaultConfigPath!, jsonDefaultConfig);
     }
 
     public async Task<PropertyState?> GetSelectedComponentPropertyStateAsync(ComponentInfo? componentInfo)
     {
-        var componentState = await GetOrCreateAsync(ConfigFilePath!);
+        var componentState = await GetOrCreateAsync(ConfigFilepath!);
         if (componentInfo != null)
         {
             componentState.PropertyStates.TryGetValue(componentInfo.GetComponentName(), out var propertyState);
@@ -83,7 +84,7 @@ public sealed class ConfigurationService
             return;
         }
 
-        var componentState = await GetOrCreateAsync(ConfigFilePath!);
+        var componentState = await GetOrCreateAsync(ConfigFilepath!);
         if (componentState.PropertyStates.Count > Instance.DefaultConfig!.MaxSavedPropertyBuffer)
         {
             RemoveOldestPropertySaved(componentState);
@@ -157,11 +158,33 @@ public sealed class ConfigurationService
 
         if (!string.IsNullOrEmpty(projectName))
         {
-            string configFileName = new StringBuilder().Append("PropertyWindowConfig_").Append(projectName).Append(".json").ToString();
             _configDirectory = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), ConfigFolderName);
-            ConfigFilePath = Path.Combine(_configDirectory, configFileName);
+            string configFileName = BuildConfigFileName(projectName, _configDirectory);
+            ConfigFilepath = Path.Combine(_configDirectory, configFileName);
             _defaultConfigPath = Path.Combine(_configDirectory, _defaultConfigFileName);
         }
+    }
+
+    private string BuildConfigFileName(string projectName, string configDirectory)
+    {
+        string[] folders = configDirectory.Split([Path.DirectorySeparatorChar], StringSplitOptions.RemoveEmptyEntries);
+        StringBuilder suffix = new();
+
+        foreach (string folder in folders)
+        {
+            string cleanFolder = Regex.Replace(folder, $"[{Regex.Escape(new string(Path.GetInvalidFileNameChars()))}]", string.Empty);
+
+            if (cleanFolder.Length >= 2)
+            {
+                suffix.Append(cleanFolder.Substring(0, 2).ToUpperInvariant());
+            }
+            else
+            {
+                suffix.Append(cleanFolder.ToUpperInvariant());
+            }
+        }
+
+        return $"PropertyWindowConfig_{projectName}_{suffix}.json";
     }
 
     private async Task<string> GetProjectNameAsync()

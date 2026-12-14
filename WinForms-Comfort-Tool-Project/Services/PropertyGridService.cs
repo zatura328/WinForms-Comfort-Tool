@@ -210,27 +210,15 @@ public class PropertyGridService
     {
         propertyGrid.SelectedGridItemChanged -= OnSelectedGridItemChanged;
         propertyGrid.SelectedGridItemChanged += OnSelectedGridItemChanged;
-
     }
 
     private async void OnSelectedGridItemChanged(object sender, SelectedGridItemChangedEventArgs e)
     {
         PropertyState? selectedComponentPropertyState = await ConfigurationService.Instance.GetSelectedComponentPropertyStateAsync(DesignerSelectionTracker.Instance.GetSelectedComponentInfo());
 
-        // State is the same no event
-        if (e.OldSelection == null && (selectedComponentPropertyState == null || selectedComponentPropertyState.PropertyName != e.NewSelection.Label))
+        if (ShouldSkipSelectionChanged(e, selectedComponentPropertyState))
         {
             return;
-        }
-
-        // We skip visual studio auto select text event
-        if (e.OldSelection == null && e.NewSelection.Label == TextPropertyName)
-        {
-
-            if (selectedComponentPropertyState == null || selectedComponentPropertyState.PropertyName != e.NewSelection.Label)
-            {
-                return;
-            }
         }
 
         if (e.NewSelection != null && !string.IsNullOrEmpty(e.NewSelection.Label))
@@ -242,8 +230,26 @@ public class PropertyGridService
                 Expanded = e.NewSelection.Expanded,
                 LastSelectedCaptionTime = DateTime.Now
             };
-            CaptionChanged(propertyState);
+            CaptionChanged?.Invoke(propertyState);
         }
+    }
+
+    private bool ShouldSkipSelectionChanged(SelectedGridItemChangedEventArgs e, PropertyState? selectedComponentPropertyState)
+    {
+        if (e.OldSelection != null)
+        {
+            return false;
+        }
+
+        // State is the same no event
+        bool isDifferentSelection = selectedComponentPropertyState == null || selectedComponentPropertyState.PropertyName != e.NewSelection.Label;
+
+        if (isDifferentSelection)
+        {
+            return true;
+        }
+
+        return false;
     }
 
     private List<string> CreateParentPath(GridItem selectedItem)
@@ -297,8 +303,8 @@ public class PropertyGridService
                 parentGridItem.Expanded = true;
             }
         }
-        string nearestParentLabel = propertyState.GridLabelPathNames[propertyState.GridLabelPathNames.Count - 2];
-        var nearestParentGridItem = FindGridItemByLabel(root, nearestParentLabel);
+
+        GridItem? nearestParentGridItem = GetNearestParentGridItem(root, propertyState);
 
         if (nearestParentGridItem == null)
         {
@@ -321,6 +327,24 @@ public class PropertyGridService
         {
             selectedChildProperty.Expanded = propertyState.Expanded;
         }
+    }
+
+    private GridItem? GetNearestParentGridItem(GridItem root, PropertyState propertyState)
+    {
+        int parentLabelIndex = propertyState.GridLabelPathNames.Count - 2;
+
+        if (parentLabelIndex < 0)
+        {
+            return root;
+        }
+
+        if (parentLabelIndex == 0 &&
+            propertyState.GridLabelPathNames[0] == root.Label)
+        {
+            return root;
+        }
+
+        return FindGridItemByLabel(root, propertyState.GridLabelPathNames[parentLabelIndex]);
     }
 
     private GridItem? FindGridItemByLabel(GridItem parent, string label)
