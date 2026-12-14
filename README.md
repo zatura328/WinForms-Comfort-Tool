@@ -44,7 +44,8 @@ Future ideas include:
 
 ### Visual Studio Marketplace
 
-Install directly from the Visual Studio Marketplace.
+Install directly from the Visual Studio Marketplace.    
+Link here soon
 
 ### Build From Source
 
