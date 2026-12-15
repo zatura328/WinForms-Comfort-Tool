@@ -2,6 +2,9 @@
 
 A Visual Studio extension that improves the WinForms designer experience by fixing common annoyances and adding quality-of-life features for daily WinForms development.
 
+<p style="color: #d9534f;"><strong>⚠️ Warning:</strong>Compatibility with Visual Studio 2026 is limited as the VS 2026 WinForms Designer is currently unstable.</p>      
+<p><strong>For WinForm project using Visual Studio 2022 or earlier is strongly recommended.</strong></p>    
+
 ## Current Features
 
 ### Restore Last Selected Property
