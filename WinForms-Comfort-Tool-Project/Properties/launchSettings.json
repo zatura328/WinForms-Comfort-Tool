@@ -1,0 +1,10 @@
+{
+  "profiles": {
+    "WinForms-Comfort-Tool-Project": {
+      "commandName": "VsixDebugger"
+    },
+    "Profile 1": {
+      "commandName": "Executable"
+    }
+  }
+}

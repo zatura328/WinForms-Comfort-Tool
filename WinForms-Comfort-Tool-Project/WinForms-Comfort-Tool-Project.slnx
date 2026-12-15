@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="WinForms-Comfort-Tool-Project.csproj">
+    <Deploy />
+  </Project>
+</Solution>
