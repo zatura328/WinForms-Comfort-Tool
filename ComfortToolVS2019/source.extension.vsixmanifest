@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<PackageManifest Version="2.0.0" xmlns="http://schemas.microsoft.com/developer/vsx-schema/2011" xmlns:d="http://schemas.microsoft.com/developer/vsx-schema-design/2011">
+    <Metadata>
+        <Identity Id="ComfortToolVS2019.d8bcb4e0-2ac2-4981-974f-bf59cc145ca2" Version="1.0" Language="en-US" Publisher="Company" />
+        <DisplayName>ComfortToolVS2019</DisplayName>
+        <Description xml:space="preserve">A Visual Studio extension that improves the WinForms development experience by addressing common annoyances and providing productivity-focused quality-of-life features.
+
+The first release introduces PropertyGrid persistence, preserving the property name column width and restoring the last selected property for each designer object.  Git link : https://github.com/zatura328/WinForms-Comfort-Tool
+
+Note: There is a VSIX intaller for older VS2019  Ide on the github repos.</Description>
+        <Icon>Resources\IconSmall.png</Icon>
+    </Metadata>
+    <Installation>
+        <InstallationTarget Id="Microsoft.VisualStudio.Community" Version="[16.0, 17.0)" />
+    </Installation>
+    <Dependencies>
+        <Dependency Id="Microsoft.Framework.NDP" DisplayName="Microsoft .NET Framework" d:Source="Manual" Version="[4.5,)" />
+    </Dependencies>
+    <Prerequisites>
+        <Prerequisite Id="Microsoft.VisualStudio.Component.CoreEditor" Version="[16.0,17.0)" DisplayName="Visual Studio core editor" />
+    </Prerequisites>
+    <Assets>
+        <Asset Type="Microsoft.VisualStudio.VsPackage" d:Source="Project" d:ProjectName="%CurrentProject%" Path="|%CurrentProject%;PkgdefProjectOutputGroup|" />
+    </Assets>
+</PackageManifest>
