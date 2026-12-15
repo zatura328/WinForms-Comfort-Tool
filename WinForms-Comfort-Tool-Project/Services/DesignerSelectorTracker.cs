@@ -2,8 +2,8 @@
 using System;
 using System.ComponentModel;
 using System.ComponentModel.Design;
-using System.Threading.Tasks;
 using WinForms_Comfort_Tool_Project.Models;
+using Task = System.Threading.Tasks.Task;
 
 namespace WinForms_Comfort_Tool_Project.Services;
 

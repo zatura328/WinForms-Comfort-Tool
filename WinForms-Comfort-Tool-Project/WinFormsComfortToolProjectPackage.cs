@@ -8,10 +8,10 @@ using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
 using System.Threading;
-using System.Threading.Tasks;
 using System.Windows.Forms;
 using WinForms_Comfort_Tool_Project.Models;
 using WinForms_Comfort_Tool_Project.Services;
+using Task = System.Threading.Tasks.Task;
 using Window = EnvDTE.Window;
 
 // Winform dont have async Task return theses warn are disabled

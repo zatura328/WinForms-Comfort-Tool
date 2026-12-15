@@ -1,16 +1,16 @@
 ﻿using EnvDTE;
-using EnvDTE80;
-using Microsoft.VisualStudio.Shell;
 using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
-using System.Text.Json;
-using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
+using Newtonsoft.Json;
 using WinForms_Comfort_Tool_Project.Models;
+using Microsoft.VisualStudio.Shell;
+using EnvDTE80;
+using Task = System.Threading.Tasks.Task;
 
 public sealed class ConfigurationService
 {
@@ -30,13 +30,13 @@ public sealed class ConfigurationService
         if (ConfigFilepath != null && File.Exists(ConfigFilepath))
         {
             var json = await ReadAllTextAsync(ConfigFilepath);
-            _configs = JsonSerializer.Deserialize<Dictionary<string, PropertyCache>>(json, _jsonOptions) ?? new Dictionary<string, PropertyCache>();
+            _configs = JsonConvert.DeserializeObject<Dictionary<string, PropertyCache>>(json) ?? new Dictionary<string, PropertyCache>();
         }
 
         if (_defaultConfigPath != null && File.Exists(_defaultConfigPath))
         {
             var json = await ReadAllTextAsync(_defaultConfigPath);
-            Instance.DefaultConfig = JsonSerializer.Deserialize<DefaultConfig>(json, _jsonOptions);
+            Instance.DefaultConfig = JsonConvert.DeserializeObject<DefaultConfig>(json);
         }
 
         if (!File.Exists(ConfigFilepath))
@@ -59,9 +59,9 @@ public sealed class ConfigurationService
 
         await RefreshConfigPathAsync();
         Directory.CreateDirectory(_configDirectory!);
-        var jsonFilesConfig = JsonSerializer.Serialize(_configs, _jsonOptions);
+        var jsonFilesConfig = JsonConvert.SerializeObject(_configs);
         await WriteAllTextAsync(ConfigFilepath!, jsonFilesConfig);
-        var jsonDefaultConfig = JsonSerializer.Serialize(Instance.DefaultConfig, _jsonOptions);
+        var jsonDefaultConfig = JsonConvert.SerializeObject(Instance.DefaultConfig);
         await WriteAllTextAsync(_defaultConfigPath!, jsonDefaultConfig);
     }
 
@@ -144,13 +144,6 @@ public sealed class ConfigurationService
             componentState.PropertyStates.Remove(farestProp.Key);
         }
     }
-
-    private readonly JsonSerializerOptions _jsonOptions = new()
-    {
-        WriteIndented = true,
-        Converters = { new JsonStringEnumConverter() },
-        PropertyNameCaseInsensitive = true
-    };
 
     private async Task RefreshConfigPathAsync()
     {

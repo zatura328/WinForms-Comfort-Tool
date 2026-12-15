@@ -7,6 +7,7 @@ using System.Runtime.InteropServices;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using WinForms_Comfort_Tool_Project.Models;
+using Task = System.Threading.Tasks.Task;
 
 // Winform dont have async Task return theses warn are disabled
 // ReSharper disable AsyncVoidEventHandlerMethod
@@ -18,8 +19,7 @@ public class PropertyGridService
 {
     public event Action<PropertyState> CaptionChanged = null!;
     public event Action<bool> FirstLoad = null!;
-    public bool IsFirstLoad = true;
-    private const string TextPropertyName = "Text";
+    public bool IsFirstLoad = true; 
     public static PropertyGridService Instance { get; } = new();
     private delegate bool EnumWindowsProc(IntPtr hWnd, IntPtr lParam);
     private PropertyGridHook? _hook;
