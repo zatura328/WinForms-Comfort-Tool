@@ -289,18 +289,20 @@ public class PropertyGridService
             root = root.Parent;
         }
 
+        var current = root;
+
         foreach (var label in propertyState.GridLabelPathNames)
         {
-            var parentGridItem = FindGridItemByLabel(root, label);
+            current = FindGridItemByLabel(current, label);
 
-            if (parentGridItem == null)
+            if (current == null)
             {
                 break;
             }
 
-            if (parentGridItem.Expandable)
+            if (current.Expandable)
             {
-                parentGridItem.Expanded = true;
+                current.Expanded = true;
             }
         }
 

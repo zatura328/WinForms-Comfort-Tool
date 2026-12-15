@@ -5,6 +5,7 @@ using Microsoft.VisualStudio.Shell;
 using Microsoft.VisualStudio.Shell.Interop;
 using System;
 using System.IO;
+using System.Linq;
 using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
@@ -35,11 +36,13 @@ public sealed class WinFormsComfortToolProjectPackage : AsyncPackage
     private SolutionEvents? _solutionEvents;
     private string? _lastProjectName;
     private string? _lastDesignerFocusWindow;
+    private bool _isSubscribed;
+    private string? _lastHookedWindowCaption;
+    private DateTime _lastHookTime;
 
     protected override async Task InitializeAsync(CancellationToken cancellationToken, IProgress<ServiceProgressData> progress)
     {
         await JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);
-
         _dte = await GetServiceAsync(typeof(DTE)) as DTE2;
         if (_dte != null)
         {
@@ -48,17 +51,22 @@ public sealed class WinFormsComfortToolProjectPackage : AsyncPackage
             _solutionEvents = _dte.Events.SolutionEvents;
             _solutionEvents.Opened += SolutionEvents_Opened;
 
-            _windowEvents.WindowActivated += WindowEvents_WindowActivated;
+            _windowEvents.WindowActivated += OnWindowActivated;
             _dteEvents.OnBeginShutdown += DTEEvents_OnBeginShutdown;
             _solutionEvents.BeforeClosing += SolutionEvents_BeforeClosing;
+
+            if (_dte.Solution.IsOpen)
+            {
+                var currentProjectName = _dte.Solution.Projects.Cast<Project>().FirstOrDefault()?.Name; 
+                await LoadConfigurationServiceAsync(currentProjectName);
+                await SubscribeSolutionAsync();
+            }
         }
     }
 
     private async void OnPropertyGridFirstLoad(bool firstLoad)
     {
-        PropertyGrid? propertyGrid = await PropertyGridService.Instance.GetVsPropertyGridAsync();
-
-        if (!firstLoad)
+        if (!firstLoad || ConfigurationService.Instance.DefaultConfig == null)
         {
             return;
         }
@@ -68,6 +76,7 @@ public sealed class WinFormsComfortToolProjectPackage : AsyncPackage
         for (int i = 0; i < 50; i++)
         {
             await Task.Delay(ConfigurationService.Instance.DefaultConfig!.GetVsProcessDelay);
+            var propertyGrid = await PropertyGridService.Instance.GetVsPropertyGridAsync();
             if (propertyGrid != null && propertyGrid.SelectedGridItem != null)
             {
                 //Text event must be completely set
@@ -98,6 +107,33 @@ public sealed class WinFormsComfortToolProjectPackage : AsyncPackage
         }
     }
 
+    private async void OnWindowActivated(Window currentWindow, Window lastFocusWindow)
+    {
+        await JoinableTaskFactory.SwitchToMainThreadAsync();
+
+        if (_lastHookedWindowCaption == currentWindow.Caption && DateTime.UtcNow - _lastHookTime < TimeSpan.FromMilliseconds(300))
+        {
+            return;
+        }
+
+        _lastHookedWindowCaption = currentWindow.Caption;
+        _lastHookTime = DateTime.UtcNow;
+
+        if (!IsActiveFormDesigner(currentWindow))
+        {
+            return;
+        }
+
+        string? currentProjectName = currentWindow.Document?.ProjectItem?.ContainingProject?.Name;
+        await LoadConfigurationServiceAsync(currentProjectName);
+        PropertyGrid? propertyGrid = await PropertyGridService.Instance.GetVsPropertyGridAsync();
+        await ValidateNewWindowLoadAsync(currentWindow, propertyGrid);
+
+        // We init again PropertyGrid In case this it's closed an open later
+        await PropertyGridService.Instance.InitializePropertyGridAsync(this);
+        await DesignerSelectionTracker.Instance.WindowActivatedAsync(currentWindow, lastFocusWindow);
+    }
+
     private async void SolutionEvents_Opened()
     {
         await SubscribeSolutionAsync();
@@ -105,6 +141,12 @@ public sealed class WinFormsComfortToolProjectPackage : AsyncPackage
 
     private async Task SubscribeSolutionAsync()
     {
+        if (_isSubscribed)
+        {
+            return;
+        }
+
+        _isSubscribed = true;
         await JoinableTaskFactory.SwitchToMainThreadAsync();
         await ConfigurationService.Instance.LoadAsync();
         PropertyGridService.Instance.FirstLoad += OnPropertyGridFirstLoad;
@@ -114,33 +156,17 @@ public sealed class WinFormsComfortToolProjectPackage : AsyncPackage
 
     private async Task UnsubscribeSolutionAsync()
     {
+        if (!_isSubscribed)
+        {
+            return;
+        }
+
+        _isSubscribed = false;
         await ConfigurationService.Instance.SaveToDiskAsync();
         _lastProjectName = null;
         PropertyGridService.Instance.FirstLoad -= OnPropertyGridFirstLoad;
         DesignerSelectionTracker.Instance.SelectedComponentChanged -= DesignerSelectedComponentChanged;
         PropertyGridService.Instance.CaptionChanged -= OnPropertyCaptionChanged;
-    }
-
-    private async void WindowEvents_WindowActivated(Window currentWindow, Window lastFocusWindow)
-    {
-        await JoinableTaskFactory.SwitchToMainThreadAsync();
-
-        if (!IsActiveFormDesigner(currentWindow))
-        {
-            return;
-        }
-
-        string? currentProjectName = currentWindow.Document?.ProjectItem?.ContainingProject?.Name;
-
-        await LoadConfigurationServiceAsync(currentProjectName);
-
-        PropertyGrid? propertyGrid = await PropertyGridService.Instance.GetVsPropertyGridAsync();
-
-        await ValidateNewWindowLoadAsync(currentWindow, propertyGrid);
-
-        // We init again PropertyGrid In case this it's closed an open later
-        await PropertyGridService.Instance.InitializePropertyGridAsync(this);
-        await DesignerSelectionTracker.Instance.WindowActivatedAsync(currentWindow, lastFocusWindow);
     }
 
     private async Task ValidateNewWindowLoadAsync(Window? currentWindow, PropertyGrid? propertyGrid)
